@@ -35,6 +35,8 @@ def compile_delivery(
             "used": plan.used,
             "capacity": plan.capacity,
             "available": plan.capacity - plan.used,
+            "reserved": plan.reserved or 0,
+            "uncommitted": max(0, plan.capacity - plan.used - (plan.reserved or 0)),
             "groups": groups,
             "states": states,
             "reasons": causes,
@@ -42,6 +44,7 @@ def compile_delivery(
             "trained": model["training_support"],
         },
         "resource": plan.resource_use,
+        "reserve": plan.reserve or {},
         "intake": {
             "incoming": intake.source_counts,
             "picked": len(intake.observations),
@@ -78,5 +81,9 @@ def evidence(report: dict, step: str):
         "model": report["model"],
         "replay": report["evaluation"],
         "shift": report["drift"],
-        "resources": {"used": report["resource"], "summary": report["summary"]},
+        "resources": {
+            "used": report["resource"],
+            "summary": report["summary"],
+            "reserve": report.get("reserve", {}),
+        },
     }[step]

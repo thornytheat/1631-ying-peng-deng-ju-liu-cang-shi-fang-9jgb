@@ -7,7 +7,11 @@ ACTION_LABEL = "加入催确认与释放队列"
 RESERVE_LABEL = "当天催确认席位"
 DEFAULT_DAY = 144
 DEFAULT_BUDGET = 15
+DEFAULT_CLOCK = 32
 REPORT_LAG = 1
+# 临近取灯才入账的预约视为急单；收单时限过后释放预留席给仍赶得上取灯的单。
+URGENT_LEAD_HOURS = 12
+URGENT_CUTOFF_CLOCK = 72
 GROUPS = ("短片棚", "产品棚", "广告大棚", "跨城外拍")
 SIGNAL_NAMES = ("payment_gap", "edit_density", "prior_delays", "lead_time")
 WATCH_FEATURE = "payment_gap"

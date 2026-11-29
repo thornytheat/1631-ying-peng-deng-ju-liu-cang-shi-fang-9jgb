@@ -90,3 +90,26 @@ def test_explicit_plan_and_generation_guard_round_trip(handler, original):
         ).status_code
         == 409
     )
+
+
+def test_reserve_survives_clock_and_retained_round_trip(handler):
+    baseline = handler.get("/api/plan").json()
+    assert baseline["summary"]["reserved"] >= 0
+    assert baseline["summary"]["used"] + baseline["summary"]["available"] == baseline["summary"]["capacity"]
+    assert baseline["reserve"]["lead_cutoff_hours"] == 12
+    # 收单时限过后，预留席释放。
+    expired = handler.get(f"/api/plan?clock={baseline['reserve']['cutoff_clock']}").json()
+    assert expired["summary"]["reserved"] == 0
+    assert expired["summary"]["used"] >= baseline["summary"]["used"]
+    # 已催确认的单在重算时仍占原席；同一批重试得到相同证据与 run_id（不重复占席）。
+    seated = [row["case_id"] for row in baseline["decisions"] if row["status"] == "allocated"]
+    recomputed = handler.post(
+        "/api/plan", json={"capacity": DEFAULT_BUDGET, "retained": seated}
+    ).json()
+    assert recomputed["summary"]["used"] <= DEFAULT_BUDGET
+    still = {
+        row["case_id"] for row in recomputed["decisions"] if row["status"] == "allocated"
+    }
+    assert set(seated) <= still
+    assert recomputed["run_id"] == baseline["run_id"]
+    assert handler.post("/api/plan", json={"clock": 120}).status_code == 422

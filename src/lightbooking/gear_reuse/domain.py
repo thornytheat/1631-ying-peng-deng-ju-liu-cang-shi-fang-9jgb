@@ -1,7 +1,25 @@
-from math import ceil
-
-from ..settings import ACTION_LABEL, FIELD_BOUNDS
+from ..settings import ACTION_LABEL, FIELD_BOUNDS, URGENT_CUTOFF_CLOCK, URGENT_LEAD_HOURS
 from .contracts import Request
+
+
+def is_urgent(reported: dict, cutoff: float = URGENT_LEAD_HOURS) -> bool:
+    """临近取灯才入账的预约视为急单；缺测时不冒认急单。"""
+    value = reported.get("lead_hr")
+    return value is not None and value <= cutoff
+
+
+def still_collectable(clock: int, cutoff: int = URGENT_CUTOFF_CLOCK) -> bool:
+    """收单时限未过，预留席对仍赶得上取灯的单开放。"""
+    return clock < cutoff
+
+
+def seat_units(reported: dict) -> int:
+    """一张预约占用的席位：套件越大、改动越多，占位越宽。"""
+    units = reported.get("units")
+    edits = reported.get("edits")
+    units = 6.5 if units is None else units
+    edits = 4.5 if edits is None else edits
+    return 1 + int(units > 6) + int(edits > 6)
 
 
 def project_request(card, gate, calendar_day=None) -> Request:
@@ -13,14 +31,13 @@ def project_request(card, gate, calendar_day=None) -> Request:
         for key, (lo, hi) in FIELD_BOUNDS.items()
     }
     lead_hr = values["lead_hr"]
-    edits = values["edits"]
     units = values["units"]
     replacement = values["replacement"]
     signed = values["signed"]
     score = card.estimate if gate.allowed else card.prior
     blocked = signed >= 1 or units > replacement + 5
     priority = max(0, score - 0.20) * (1 + units / 10) * (1.2 - lead_hr / 120)
-    units = 1 + int(units > 6) + int(edits > 6)
+    units = seat_units(record.reported)
     status = "candidate"
     reason = "RULE_ELIGIBLE"
     details = ()
@@ -53,6 +70,7 @@ def project_request(card, gate, calendar_day=None) -> Request:
         reason,
         details,
         ACTION_LABEL,
+        is_urgent(record.reported),
     )
 
 

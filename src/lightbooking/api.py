@@ -16,7 +16,7 @@ from .hold_registry.contracts import RevisionConflict, UnknownRelease
 from .hold_registry.history import release_changes
 from .hold_registry.service import list_releases, read_release, register
 from .engine import ROOT, plan
-from .settings import DEFAULT_BUDGET, DEFAULT_DAY, MODEL_LABEL, PROJECT_NAME
+from .settings import DEFAULT_BUDGET, DEFAULT_CLOCK, DEFAULT_DAY, MODEL_LABEL, PROJECT_NAME
 
 app = FastAPI(title=PROJECT_NAME, version="1.0.0")
 app.mount("/static", StaticFiles(directory=ROOT / "web"), name="static")
@@ -37,6 +37,7 @@ SECTIONS = {
 }
 Capacity = Annotated[int, Query(ge=0, le=100)]
 Snapshot = Annotated[int, Query(ge=70, le=36_500)]
+Clock = Annotated[int, Query(ge=0, le=95)]
 
 
 class Feed(BaseModel):
@@ -49,6 +50,8 @@ class PlanInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     capacity: StrictInt = Field(default=DEFAULT_BUDGET, ge=0, le=100)
     as_of: StrictInt = Field(default=DEFAULT_DAY, ge=70, le=36_500)
+    clock: StrictInt = Field(default=DEFAULT_CLOCK, ge=0, le=95)
+    retained: list[str] = Field(default_factory=list, max_length=2500)
     packet: Feed | None = None
 
 
@@ -71,16 +74,20 @@ async def constrain_payload(request: Request, call_next):
 
 
 @lru_cache(maxsize=24)
-def sample_plan(capacity, as_of):
-    return plan(as_of=as_of, capacity=capacity)
+def sample_plan(capacity, as_of, clock=DEFAULT_CLOCK):
+    return plan(as_of=as_of, capacity=capacity, clock=clock)
 
 
 def compute(command: PlanInput):
     try:
-        if command.packet is None:
-            return sample_plan(command.capacity, command.as_of)
+        if command.packet is None and not command.retained:
+            return sample_plan(command.capacity, command.as_of, command.clock)
         return plan(
-            command.packet.model_dump(), as_of=command.as_of, capacity=command.capacity
+            command.packet.model_dump() if command.packet is not None else None,
+            as_of=command.as_of,
+            capacity=command.capacity,
+            clock=command.clock,
+            retained=tuple(command.retained),
         )
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
@@ -102,8 +109,12 @@ def health():
 
 
 @app.get("/api/plan")
-def trial(capacity: Capacity = DEFAULT_BUDGET, as_of: Snapshot = DEFAULT_DAY):
-    return sample_plan(capacity, as_of).body
+def trial(
+    capacity: Capacity = DEFAULT_BUDGET,
+    as_of: Snapshot = DEFAULT_DAY,
+    clock: Clock = DEFAULT_CLOCK,
+):
+    return sample_plan(capacity, as_of, clock).body
 
 
 @app.post("/api/plan")

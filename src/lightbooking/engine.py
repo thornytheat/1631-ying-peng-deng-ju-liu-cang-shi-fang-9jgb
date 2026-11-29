@@ -21,16 +21,34 @@ from .gear_reuse.service import (
     review_capacity,
     summarize_workload,
 )
+from .gear_reuse.reserve import estimate_reserve
 from .checkout_reconcile.service import compile_delivery
-from .settings import DEFAULT_BUDGET, DEFAULT_DAY, FIELD_BOUNDS, CRITICAL_FIELDS
+from .settings import (
+    CRITICAL_FIELDS,
+    DEFAULT_BUDGET,
+    DEFAULT_CLOCK,
+    DEFAULT_DAY,
+    FIELD_BOUNDS,
+    URGENT_CUTOFF_CLOCK,
+)
 from dataclasses import replace
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def plan(packet=None, *, as_of=DEFAULT_DAY, capacity=DEFAULT_BUDGET):
+def plan(
+    packet=None,
+    *,
+    as_of=DEFAULT_DAY,
+    capacity=DEFAULT_BUDGET,
+    clock=DEFAULT_CLOCK,
+    retained=(),
+    reserve=True,
+):
     if type(as_of) is not int or not 70 <= as_of <= 36_500:
         raise ValueError("快照日上午必须在第 70 日至第 36500 日之间")
+    if type(clock) is not int or not 0 <= clock <= 95:
+        raise ValueError("当班时点必须是 0 至 95 的十五分钟格")
     capacity = quota(capacity)
     packet = sample(ROOT) if packet is None else packet
     intake = stage(packet, as_of)
@@ -88,7 +106,22 @@ def plan(packet=None, *, as_of=DEFAULT_DAY, capacity=DEFAULT_BUDGET):
             "operating_context": local,
             "sensitivity": measure_sensitivity(signal, bank, ("units", "replacement")),
         }
-    result = allocate(decisions, capacity, as_of)
+    reserve_plan = estimate_reserve(
+        history,
+        lambda signal: score_card(model, assessment, signal).estimate,
+        capacity,
+        window=28,
+    )
+    result = allocate(
+        decisions,
+        capacity,
+        as_of,
+        reserved=reserve_plan["requested"] if reserve else 0,
+        retained=retained,
+        clock=clock,
+        cutoff_clock=URGENT_CUTOFF_CLOCK,
+    )
+    result = replace(result, reserve=reserve_plan)
     return compile_delivery(
         snapshot=as_of,
         plan=result,

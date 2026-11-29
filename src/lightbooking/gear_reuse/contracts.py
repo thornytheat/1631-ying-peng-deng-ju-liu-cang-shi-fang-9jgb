@@ -18,6 +18,7 @@ class Request:
     reason: str
     details: tuple[str, ...]
     next_step: str
+    urgent: bool = False
 
 
 @dataclass(frozen=True)
@@ -26,3 +27,5 @@ class Allocation:
     used: int
     resource_use: dict[str, int]
     decisions: tuple[Request, ...]
+    reserved: int = 0
+    reserve: dict | None = None

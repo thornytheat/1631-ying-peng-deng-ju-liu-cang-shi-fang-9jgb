@@ -28,3 +28,7 @@
 | TRAP-44 | 稀疏或常量参考出现越界值时拦住自动分派 | `src/lightbooking/client_mix/service.py` | `tests/test_client_mix.py::test_constant_distribution_detects_outside` |
 | TRAP-53 | 同批重排仍得到相同证据和决策 | `src/lightbooking/checkout_reconcile/service.py` | `tests/test_checkout_reconcile.py::test_report_is_permutation_invariant` |
 | TRAP-54 | 单笔推理与合并调用的结果一致 | `src/lightbooking/rental_hist_bayes/service.py` | `tests/test_rental_hist_bayes.py::test_score_is_batch_invariant` |
+| TRAP-61 | 普通单不得吃掉急单预留席，急单可用保留席 | `src/lightbooking/gear_reuse/allocation.py` | `tests/test_reserve_seats.py::test_ordinary_candidates_leave_reserved_seats_empty` |
+| TRAP-62 | 晚到补录在入账前不计入当时的急单到达率 | `src/lightbooking/gear_reuse/reserve.py` | `tests/test_reserve_seats.py::test_late_legacy_record_excluded_from_arrival_estimate` |
+| TRAP-63 | 急单入账后重算已催确认单仍占原席，重试不重复占席 | `src/lightbooking/gear_reuse/service.py` | `tests/test_reserve_seats.py::test_retained_seat_is_sticky_under_recompute` |
+| TRAP-64 | 收单时限过后预留席让给仍赶得上取灯的单 | `src/lightbooking/gear_reuse/service.py` | `tests/test_reserve_seats.py::test_cutoff_expiry_releases_the_reserve` |

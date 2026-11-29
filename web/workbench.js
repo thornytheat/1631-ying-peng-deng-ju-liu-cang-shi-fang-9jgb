@@ -3,7 +3,7 @@ const theme = document.body.dataset.visual;
 const state = { data: null, selected: '', lastRequest: 0, generation: 0, busy: false };
 const labels = { allocated: '已排入', held: '业务锁定', deferred: '待排额度', manual: '人工复核', monitor: '暂不处理' };
 const reasons = {
-  CAPACITY_RESERVED: '额度已预留', QUOTA_REACHED: '总额已用完', RESOURCE_CEILING: '组内上限',
+  CAPACITY_RESERVED: '额度已预留', QUOTA_REACHED: '总额已用完', RESOURCE_CEILING: '组内上限', RESERVE_HELD: '保留急单席',
   WINDOW_COLLISION: '窗口冲突', PORTFOLIO_CAPACITY: '本轮资源组合未纳入', WINDOW_TOO_SHORT: '可用窗口不足',
   CROSS_SHIFT: '作业跨班', BUSINESS_LOCK: '前置条件锁定', TRUST_REVIEW: '需要人工确认', BELOW_ACTION: '低于处置门限',
   MISSING_DECISION_FIELD: '关键字段缺测', BACKTEST_GATE: '回放核验未通过', REGIME_CHANGED: '分布偏移',
@@ -66,6 +66,7 @@ function showDetails(row) {
   const list = node('dl', null, {class: 'ticket-values'});
   const items = [['模型估计', displayValue(row)], ['窗口与额度', durationLabel(row)],
     ['特征参考', evidence.feature_reference], ['采用结果', row.source === 'trained' ? '历史拟合' : '分组基线']];
+  if (row.urgent) items.push(['急单', '临近取灯入账']);
   if (row.low !== null) items.push(['估计区间', `${number(row.low)} – ${number(row.high)}`]);
   const operation = evidence.operational_check;
   if (operation) items.push([operation.impact_label, number(operation.impact)], [operation.headroom_label, number(operation.headroom)]);
@@ -170,6 +171,7 @@ function renderRun() {
   ui.metric_queue.textContent = number(snapshot.summary.proposed);
   ui.metric_held.textContent = number(snapshot.summary.held + snapshot.summary.manual);
   ui.metric_used.textContent = `${snapshot.summary.used} / ${snapshot.summary.capacity}`;
+  ui.metric_reserved.textContent = `${snapshot.summary.reserved} / ${snapshot.summary.uncommitted}`;
   ui.run_ticket.textContent = `第 ${snapshot.as_of} 日 · ${snapshot.run_id.slice(0, 10)}`;
   ui.export.href = `/api/decisions.csv?capacity=${snapshot.summary.capacity}`;
   const former = ui.cohort.value;

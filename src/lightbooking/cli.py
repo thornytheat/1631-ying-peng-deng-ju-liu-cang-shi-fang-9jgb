@@ -7,7 +7,7 @@ import sys
 from .checkout_reconcile.service import evidence, export_table
 from .hold_registry.service import list_releases, register
 from .engine import ROOT, plan
-from .settings import DEFAULT_BUDGET, DEFAULT_DAY, PROJECT_NAME
+from .settings import DEFAULT_BUDGET, DEFAULT_CLOCK, DEFAULT_DAY, PROJECT_NAME
 
 
 def _arguments():
@@ -17,6 +17,12 @@ def _arguments():
         command = commands.add_parser(verb)
         command.add_argument("--snapshot", type=int, default=DEFAULT_DAY)
         command.add_argument("--capacity", type=int, default=DEFAULT_BUDGET)
+        command.add_argument("--clock", type=int, default=DEFAULT_CLOCK)
+        command.add_argument(
+            "--retained",
+            default="",
+            help="上次已催确认、本次重算仍占原席的单据编号，逗号分隔",
+        )
         command.add_argument("--packet", type=Path)
         if verb == "inspect":
             command.add_argument(
@@ -70,7 +76,13 @@ def main():
             )
             return 0
         result = plan(
-            _payload(options.packet), as_of=options.snapshot, capacity=options.capacity
+            _payload(options.packet),
+            as_of=options.snapshot,
+            capacity=options.capacity,
+            clock=options.clock,
+            retained=tuple(
+                token.strip() for token in options.retained.split(",") if token.strip()
+            ),
         )
         if options.command == "inspect":
             print(_json(evidence(result.body, options.step)))
